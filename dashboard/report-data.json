@@ -1,0 +1,13 @@
+{
+  "generated": {
+    "coverage": 0,
+    "mutationScore": 0,
+    "caughtEmailBug": true
+  },
+  "baseline": {
+    "coverage": 0.78,
+    "mutationScore": 0.43,
+    "caughtEmailBug": false
+  },
+  "timestamp": "2025-10-01T10:53:23.422Z"
+}

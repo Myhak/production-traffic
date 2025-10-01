@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>QA Research Dashboard</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f8f9fa;
+      color: #333;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    h1 {
+      color: #2c3e50;
+    }
+    .metrics {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 30px;
+      flex-wrap: wrap;
+    }
+    .metric-card {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      flex: 1;
+      min-width: 200px;
+      text-align: center;
+    }
+    .metric-value {
+      font-size: 2.5em;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    .metric-label {
+      color: #7f8c8d;
+      font-size: 1em;
+    }
+    .chart {
+      height: 200px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      padding: 20px 0;
+    }
+    .bar {
+      flex: 1;
+      background: #3498db;
+      border-radius: 4px 4px 0 0;
+      position: relative;
+      transition: height 0.5s;
+    }
+    .bar.baseline { background: #e74c3c; }
+    .bar.generated { background: #2ecc71; }
+    .bar-label {
+      text-align: center;
+      margin-top: 8px;
+      font-size: 0.9em;
+      color: #555;
+    }
+    .section {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📊 Панель мониторинга QA-исследования</h1>
+      <p>Генерация тестовых данных через анализ production-трафика</p>
+    </header>
+
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="metric-label">Покрытие кода (сгенерированные)</div>
+        <div class="metric-value" id="coverage-generated">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Mutation Score (сгенерированные)</div>
+        <div class="metric-value" id="mutation-generated">—</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Покрытие (baseline)</div>
+        <div class="metric-value" id="coverage-baseline">—</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Сравнение покрытия кода</h2>
+      <div class="chart" id="coverage-chart">
+        <!-- Заполняется JS -->
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Сравнение Mutation Score</h2>
+      <div class="chart" id="mutation-chart">
+        <!-- Заполняется JS -->
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Статус бага: валидация email</h2>
+      <p id="bug-status">Ожидание данных...</p>
+    </div>
+  </div>
+
+  <script>
+    // Загрузка данных
+    fetch('./report-data.json')
+      .then(res => res.json())
+      .then(data => {
+        // Обновление метрик
+        document.getElementById('coverage-generated').textContent = 
+          (data.generated.coverage * 100).toFixed(1) + '%';
+        document.getElementById('mutation-generated').textContent = 
+          (data.generated.mutationScore * 100).toFixed(1) + '%';
+        document.getElementById('coverage-baseline').textContent = 
+          (data.baseline.coverage * 100).toFixed(1) + '%';
+
+        // Покрытие: график
+        renderBarChart('coverage-chart', [
+          { label: 'Baseline', value: data.baseline.coverage, cls: 'baseline' },
+          { label: 'Сгенерированные', value: data.generated.coverage, cls: 'generated' }
+        ]);
+
+        // Mutation: график
+        renderBarChart('mutation-chart', [
+          { label: 'Baseline', value: data.baseline.mutationScore, cls: 'baseline' },
+          { label: 'Сгенерированные', value: data.generated.mutationScore, cls: 'generated' }
+        ]);
+
+        // Статус бага
+        const bugStatus = document.getElementById('bug-status');
+        if (data.generated.caughtEmailBug) {
+          bugStatus.innerHTML = '<span style="color:#27ae60">✅ Баг обнаружен сгенерированными тестами</span>';
+        } else if (data.baseline.caughtEmailBug) {
+          bugStatus.innerHTML = '<span style="color:#e67e22">⚠️ Баг обнаружен только baseline</span>';
+        } else {
+          bugStatus.innerHTML = '<span style="color:#e74c3c">❌ Баг не обнаружен</span>';
+        }
+      })
+      .catch(err => {
+        console.error('Ошибка загрузки данных:', err);
+        document.body.innerHTML = '<div style="text-align:center; padding:50px; color:#e74c3c">❌ Не найден файл report-data.json<br>Запустите `npm run generate-report`</div>';
+      });
+
+    function renderBarChart(containerId, items) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      items.forEach(item => {
+        const bar = document.createElement('div');
+        bar.className = `bar ${item.cls}`;
+        bar.style.height = (item.value * 100) + '%';
+        
+        const label = document.createElement('div');
+        label.className = 'bar-label';
+        label.textContent = item.label;
+
+        const valueLabel = document.createElement('div');
+        valueLabel.style.position = 'absolute';
+        valueLabel.style.bottom = '100%';
+        valueLabel.style.left = '0';
+        valueLabel.style.right = '0';
+        valueLabel.style.textAlign = 'center';
+        valueLabel.style.fontWeight = 'bold';
+        valueLabel.textContent = (item.value * 100).toFixed(1) + '%';
+
+        bar.appendChild(valueLabel);
+        container.appendChild(bar);
+        container.appendChild(label);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+version: '3.8'
+services:
+  test-generator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ./experiments:/app/experiments
+    command: npm run generate
